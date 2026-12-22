@@ -24,7 +24,7 @@ steps:
     key: tests
     timeout_in_minutes: 25
     cache:
-      name: pip (tests)
+      name: pip-tests
       paths:
         - ".pip-cache"
       key: "pip-py311-tests-{{ checksum 'requirements.txt' }}"
@@ -50,7 +50,7 @@ steps:
     key: lint
     timeout_in_minutes: 10
     cache:
-      name: pip (lint)
+      name: pip-lint
       paths:
         - ".pip-cache"
       key: "pip-ruff-{{ checksum '.pre-commit-config.yaml' }}"
