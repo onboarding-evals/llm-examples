@@ -30,8 +30,6 @@ steps:
       key: "pip-py311-tests-{{ checksum 'requirements.txt' }}"
       restore_keys:
         - "pip-py311-tests-"
-    artifact_paths:
-      - "test-results.xml"
     plugins:
       - docker#v5.15.0:
           image: "python:3.11"
