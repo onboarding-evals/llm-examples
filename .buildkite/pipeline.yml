@@ -1,0 +1,67 @@
+# Buildkite CI for llm-examples.
+#
+# Reproduces the project's GitHub Actions workflow (.github/workflows/app-testing.yml),
+# which runs streamlit/streamlit-app-action@v0.0.3 with `ruff: true` on pushes and PRs.
+# That action: installs deps, runs `ruff check`, then runs pytest over the bundled
+# smoke test (one AppTest per page) plus the project's own app_test.py.
+#
+# Versions are pinned to what the project declares:
+#   - Python 3.11  (actions/setup-python in the workflow)
+#   - ruff 0.1.14  (.pre-commit-config.yaml ruff-pre-commit rev)
+# Steps run inside the python:3.11 image because the hosted agents are not
+# guaranteed to carry the project's Python version.
+#
+# .buildkite/st_smoke_test.py is a verbatim copy of the file that
+# streamlit-app-action@v0.0.3 copies into the working dir before pytest; it is
+# re-copied into the checkout root at build time so pytest discovers it, exactly
+# as the action does.
+
+agents:
+  queue: linux-small
+
+steps:
+  - label: ":python: tests (pytest + smoke)"
+    key: tests
+    timeout_in_minutes: 25
+    cache:
+      name: pip (tests)
+      paths:
+        - ".pip-cache"
+      key: "pip-py311-tests-{{ checksum 'requirements.txt' }}"
+      restore_keys:
+        - "pip-py311-tests-"
+    artifact_paths:
+      - "test-results.xml"
+    plugins:
+      - docker#v5.15.0:
+          image: "python:3.11"
+          workdir: /workdir
+          environment:
+            - "PIP_CACHE_DIR=/workdir/.pip-cache"
+            - "APP_PATH=Chatbot.py"
+    command: |
+      python -m pip install --upgrade pip
+      pip install pytest
+      pip install -r requirements.txt
+      cp .buildkite/st_smoke_test.py ./st_smoke_test.py
+      python -m pytest -v --junit-xml=test-results.xml
+
+  - label: ":lint-roller: lint (ruff check)"
+    key: lint
+    timeout_in_minutes: 10
+    cache:
+      name: pip (lint)
+      paths:
+        - ".pip-cache"
+      key: "pip-ruff-{{ checksum '.pre-commit-config.yaml' }}"
+      restore_keys:
+        - "pip-ruff-"
+    plugins:
+      - docker#v5.15.0:
+          image: "python:3.11"
+          workdir: /workdir
+          environment:
+            - "PIP_CACHE_DIR=/workdir/.pip-cache"
+    command: |
+      pip install ruff==0.1.14
+      ruff check .
